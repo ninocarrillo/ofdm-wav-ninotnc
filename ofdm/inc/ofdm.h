@@ -8,7 +8,7 @@
 #ifndef OFDM_H
 #define	OFDM_H
 #include <stdint.h>
-#define OFDM_CP_N 16
+#define OFDM_CP_N 24
 #define OFDM_FFT_N 256
 #define OFDM_FFT_STAGE_N 8
 #define OFDM_SC_REG_BITS 12
