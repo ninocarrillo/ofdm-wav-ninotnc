@@ -771,6 +771,20 @@ void OFDMCalcSyncCRC(uint32_t *syncfield) {
 	*syncfield = (*syncfield) | ((crc>>(OFDM_SYNCWORD_DATA_N - 8))&0xFF);
 }
 
+void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
+   // Put unknown data in designated bins.
+   for (int i = 0; i < bit_count; i++) {
+     if (data & ((uint32_t)1<<(bit_count-1))) {
+         // Consume the data word MSB first, starting at bit OFDM_SYNCWORD_DATA_N.
+         // If this bit is set, invert the phase of this subcarrier.
+         // offset_buffer index is doubled because imaginary values are interleaved
+         // and only the real values are modulated in the syncword.
+         offset_buffer[OFDM_SYNCFIELD_BIN(i) << 1] *= -1;
+     }
+     data <<= 1;
+   }
+}
+
 /**
   * @brief Generate a two-tone preamble or Schmidl-Cox sync symbol based on data contained in transmitter memory structure
   * @param tx pointer to transmitter memory structure
@@ -821,18 +835,7 @@ int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
       }
       // Form the sync data field
       OFDMCalcSyncCRC(&tx->Syncfield.Word);
-      uint32_t data = tx->Syncfield.Word;
-      // Put unknown data in designated bins.
-      for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i++) {
-        if (data & ((uint32_t)1<<(OFDM_SYNCWORD_DATA_N-1))) {
-            // Consume the data word MSB first, starting at bit OFDM_SYNCWORD_DATA_N.
-            // If this bit is set, invert the phase of this subcarrier.
-            // offset_buffer index is doubled because imaginary values are interleaved
-            // and only the real values are modulated in the syncword.
-            offset_buffer[OFDM_SYNCFIELD_BIN(i) << 1] *= -1;
-        }
-        data <<= 1;
-      }
+      syncfield_bpsk_mod(offset_buffer, tx->Syncfield.Word, OFDM_SYNCWORD_DATA_N);
 
       // Mute bins not used in this bandwidth
       int start_bin = OFDM_START_BIN<<1; // Doubled because i/q pairs stored sequentially
