@@ -15,8 +15,8 @@
 #define OFDM_FFT_SAMPLE_RATE 6000
 #define OFDM_BIN_HZ ((double)OFDM_FFT_SAMPLE_RATE / (double)OFDM_FFT_N)
 #define OFDM_PREAMBLE_SAMPLE_COUNT 120
-#define OFDM_PREAMBLE_BIN_1 49
-#define OFDM_PREAMBLE_BIN_2 87
+#define OFDM_PREAMBLE_BIN_1 47
+#define OFDM_PREAMBLE_BIN_2 83
 #define OFDM_PREAMBLE_TONE_1 (OFDM_BIN_HZ * OFDM_PREAMBLE_BIN_1)
 #define OFDM_PREAMBLE_TONE_2 (OFDM_BIN_HZ * OFDM_PREAMBLE_BIN_2)
 #define OFDM_AGC_FREEZE_HOLD ((OFDM_FFT_N + OFDM_CP_N) * 4)
@@ -93,7 +93,7 @@ typedef enum ofdm_const_e	{
 
 #define OFDM_MAX_SYMBOL_DATA (OFDM_FFT_N>>1) // Maximum number of bytes carried in a single symbol
 
-#define OFDM_SYNCWORD_DATA_N 24
+#define OFDM_SYNCWORD_DATA_N 32
 #define OFDM_SYNCWORD_CRC_N 8
 #define OFDM_SYNCFIELD_MASK (((1<<(OFDM_SYNCWORD_DATA_N-OFDM_SYNCWORD_CRC_N))-1)<<OFDM_SYNCWORD_CRC_N)
 
@@ -114,10 +114,12 @@ typedef union {
 	struct {
 		uint32_t CRC8             :8;
 		uint32_t FEC              :1;
-		uint32_t PerfTrailer      :1;
+		uint32_t Bandwidth        :2;
 		uint32_t RandomizerIndex  :OFDM_SYNCFIELD_RANDOMIZER_BITS;
 		uint32_t Constellation    :3;
-		uint32_t PayloadByteCount :9;
+		uint32_t PayloadByteCount :12;
+		uint32_t PerfTrailer      :1;
+		uint32_t Reserved         :3;
 	} Fields;
 	uint32_t Word;
 } Syncfield_union;

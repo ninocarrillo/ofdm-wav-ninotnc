@@ -795,32 +795,27 @@ void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
       switch (dibit) {
          case 0:
             // No phase change
-            printf("%2x", dibit);
             break;
          case 1:
             // 180 phase change
             offset_buffer[bin] *= -1;
             offset_buffer[bin+1] *= -1;
-            printf("%2x", dibit);
             break;
          case 2:
             // 90 phase change
             temp = -offset_buffer[bin];
             offset_buffer[bin] = offset_buffer[bin+1];
             offset_buffer[bin+1] = temp;
-            printf("%2x", dibit);
             break;
          case 3:
             // 270 phase change
             temp = offset_buffer[bin];
             offset_buffer[bin] = -offset_buffer[bin+1];
             offset_buffer[bin+1] = temp;
-            printf("%2x", dibit);
             break;
       }
       data <<= 2;
    }
-   printf("\r\n");
 }
 
 /**
@@ -1180,22 +1175,17 @@ uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
       hsum_3 += (int32_t)EuclidianDistance_q15(htap_3, &eq[j+4]);
       unknown_data<<=2;
       uint32_t hdata = 0;
-      printf(" hsum 0: %i", hsum_0);
       if (hsum_1 < hsum_0) {
          hdata = 1;
          hsum_0 = hsum_1;
-         printf(" hsum 1: %i", hsum_1);
       } 
       if (hsum_2 < hsum_0) {
          hdata = 2;
          hsum_0 = hsum_2;
-         printf(" hsum 2: %i", hsum_2);
       }
       if (hsum_3 < hsum_0) {
          hdata = 3;
-         printf(" hsum 3: %i", hsum_3);
       }
-      printf("\r\n");
       unknown_data |= hdata;
       switch (hdata) {
       case 1:
@@ -1212,7 +1202,6 @@ uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
          break;
      }
    }
-   printf("\r\n Syncfield: %x\r\n", unknown_data);
    return unknown_data;
 }
 
