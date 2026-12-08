@@ -774,7 +774,7 @@ void OFDMCalcSyncCRC(uint32_t *syncfield) {
 void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
    // Put unknown data in designated bins.
    for (int i = 0; i < bit_count; i++) {
-     if (data & ((uint32_t)1<<(bit_count-1))) {
+     if ((data >> (bit_count-1)) & 1) {
          // Consume the data word MSB first, starting at bit OFDM_SYNCWORD_DATA_N.
          // If this bit is set, invert the phase of this subcarrier.
          // offset_buffer index is doubled because imaginary values are interleaved
@@ -783,6 +783,44 @@ void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
      }
      data <<= 1;
    }
+}
+
+void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
+   // Put unknown data in designated bins.
+   printf(" Syncfield: %x\r\n", data);
+   for (int i = 0; i < bit_count; i+=2) {
+      int bin = OFDM_SYNCFIELD_BIN(i) << 1;
+      int16_t temp = 0;
+      uint32_t dibit = (data >> (bit_count-2)) & 3;
+      switch (dibit) {
+         case 0:
+            // No phase change
+            printf("%2x", dibit);
+            break;
+         case 1:
+            // 180 phase change
+            offset_buffer[bin] *= -1;
+            offset_buffer[bin+1] *= -1;
+            printf("%2x", dibit);
+            break;
+         case 2:
+            // 90 phase change
+            temp = offset_buffer[bin];
+            offset_buffer[bin] = offset_buffer[bin+1];
+            offset_buffer[bin+1] = temp;
+            printf("%2x", dibit);
+            break;
+         case 3:
+            // 270 phase change
+            temp = offset_buffer[bin];
+            offset_buffer[bin] = -offset_buffer[bin+1];
+            offset_buffer[bin+1] = -temp;
+            printf("%2x", dibit);
+            break;
+      }
+      data <<= 2;
+   }
+   printf("\r\n");
 }
 
 /**
@@ -836,7 +874,7 @@ int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
       }
       // Form the sync data field
       OFDMCalcSyncCRC(&tx->Syncfield.Word);
-      syncfield_bpsk_mod(offset_buffer, tx->Syncfield.Word, OFDM_SYNCWORD_DATA_N);
+      syncfield_qpsk_mod(offset_buffer, tx->Syncfield.Word, OFDM_SYNCWORD_DATA_N);
 
       // Mute bins not used in this bandwidth
       int start_bin = OFDM_START_BIN<<1; // Doubled because i/q pairs stored sequentially
@@ -1117,6 +1155,64 @@ uint32_t syncfield_bpsk_demod(int16_t *eq, int bit_count) {
    return unknown_data;
 }
 
+uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
+   uint32_t unknown_data = 0;
+   for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i+=2) {
+      int bin_index = OFDM_SYNCFIELD_BIN(i);
+      int j = bin_index << 1;
+      int16_t htap_1[2];
+      int16_t htap_2[2];
+      int16_t htap_3[2];
+      htap_1[0] = -eq[j];
+      htap_1[1] = -eq[j+1];
+      htap_2[0] = eq[j+1];
+      htap_2[1] = eq[j];
+      htap_3[0] = -eq[j+1];
+      htap_3[1] = -eq[j];
+      // Calculate the euclidian distance to the two surrounding equalizer tap values, which lack unknown data
+      int32_t hsum_0 = (int32_t)EuclidianDistance_q15(&eq[j], &eq[j-4]);
+      hsum_0 += (int32_t)EuclidianDistance_q15(&eq[j], &eq[j+4]);
+      int32_t hsum_1 = (int32_t)EuclidianDistance_q15(htap_1, &eq[j-4]);
+      hsum_1 += (int32_t)EuclidianDistance_q15(htap_1, &eq[j+4]);
+      int32_t hsum_2 = (int32_t)EuclidianDistance_q15(htap_2, &eq[j-4]);
+      hsum_2 += (int32_t)EuclidianDistance_q15(htap_2, &eq[j+4]);
+      int32_t hsum_3 = (int32_t)EuclidianDistance_q15(htap_3, &eq[j-4]);
+      hsum_3 += (int32_t)EuclidianDistance_q15(htap_3, &eq[j+4]);
+      unknown_data<<=2;
+      uint32_t hdata = 0;
+      if (hsum_1 < hsum_0) {
+         hdata = 1;
+         hsum_0 = hsum_1;
+      } else {
+         hdata = 0;
+      }
+      if (hsum_2 < hsum_0) {
+         hdata = 2;
+         hsum_0 = hsum_2;
+      }
+      if (hsum_3 < hsum_0) {
+         hdata = 3;
+      }
+      unknown_data |= hdata;
+      switch (hdata) {
+      case 1:
+         eq[j] = htap_1[0];
+         eq[j+1] = htap_1[1];
+         break;
+      case 2:
+         eq[j] = htap_2[0];
+         eq[j+1] = htap_2[1];
+         break;
+      case 3:
+         eq[j] = htap_3[0];
+         eq[j+1] = htap_3[1];
+         break;
+     }
+   }
+   printf(" Syncfield: %x\r\n", unknown_data);
+   return unknown_data;
+}
+
 /**
   * @brief Calculate full spectrum equalizer based on detected Schmidl-Cox preamble sync symbol
   * @note also decodes BPSK syncfield carried in the sync symbol thru Euclidian Distance hypothesis against surrounding subcarriers
@@ -1186,7 +1282,7 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
     }
 
     // Now go thru the list of bins with uknown data and test bit hypotheses.
-    rx->Syncfield.Word = syncfield_bpsk_demod(rx->Eq, OFDM_SYNCWORD_DATA_N);
+    rx->Syncfield.Word = syncfield_qpsk_demod(rx->Eq, OFDM_SYNCWORD_DATA_N);
 	
     // Now interpolate equalizer tap values for the odd bins
     for (int i = 1; i < (OFDM_FFT_N-1)>>1; i+=2) {
