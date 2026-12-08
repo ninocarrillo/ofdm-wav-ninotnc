@@ -793,6 +793,7 @@ void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
 int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
    if (tx->TxPreambleCount > 1) {
       tx->TxPreambleCount--;
+
       for (int i = 0; i < OFDM_PREAMBLE_SAMPLE_COUNT; i++) {
          tx->NCO1Phase = CalcPhaseAdvance(tx->NCO1Phase, (OFDM_PREAMBLE_TONE_1 * DSP_NORM_FREQ) / OFDM_FFT_SAMPLE_RATE);
          tx->NCO2Phase = CalcPhaseAdvance(tx->NCO2Phase, (OFDM_PREAMBLE_TONE_2 * DSP_NORM_FREQ) / OFDM_FFT_SAMPLE_RATE);
@@ -1089,6 +1090,33 @@ void OFDMAdjSTO(OFDM_Rx_struct *rx, int sto_adj) {
     }
 }
 
+uint32_t syncfield_bpsk_demod(int16_t *eq, int bit_count) {
+   uint32_t unknown_data = 0;
+   for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i++) {
+     int bin_index = OFDM_SYNCFIELD_BIN(i);
+     int j = bin_index << 1;
+     int16_t htap_1[2];
+     htap_1[0] = -eq[j];
+     htap_1[1] = -eq[j+1];
+     // Calculate the euclidian distance to the two surrounding equalizer tap values, which lack unknown data
+     int32_t hsum_1 = (int32_t)EuclidianDistance_q15(htap_1, &eq[j-4]);
+     hsum_1 += (int32_t)EuclidianDistance_q15(htap_1, &eq[j+4]);
+     int32_t hsum_0 = (int32_t)EuclidianDistance_q15(&eq[j], &eq[j-4]);
+     hsum_0 += (int32_t)EuclidianDistance_q15(&eq[j], &eq[j+4]);
+     unknown_data<<=1;
+     if (hsum_1 < hsum_0) {
+         // Hypothesis 1 wins
+         // This subcarrier was probably phase-reversed before transmission by unknown data.
+         // Save the phase-corrected equalizer value.
+         eq[j] = htap_1[0];
+         eq[j+1] = htap_1[1];
+         // Set a bit in the recovered unknown data.
+         unknown_data |= 1;
+     }
+   }
+   return unknown_data;
+}
+
 /**
   * @brief Calculate full spectrum equalizer based on detected Schmidl-Cox preamble sync symbol
   * @note also decodes BPSK syncfield carried in the sync symbol thru Euclidian Distance hypothesis against surrounding subcarriers
@@ -1157,31 +1185,8 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
         } 
     }
 
-    rx->Syncfield.Word = 0;
     // Now go thru the list of bins with uknown data and test bit hypotheses.
-    for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i++) {
-        int bin_index = OFDM_SYNCFIELD_BIN(i);
-        int j = bin_index << 1;
-        int16_t htap_1[2];
-        htap_1[0] = -rx->Eq[j];
-        htap_1[1] = -rx->Eq[j+1];
-        // Calculate the euclidian distance to the two surrounding equalizer tap values, which lack unknown data
-        int32_t hsum_1 = (int32_t)EuclidianDistance_q15(htap_1, &rx->Eq[j-4]);
-        hsum_1 += (int32_t)EuclidianDistance_q15(htap_1, &rx->Eq[j+4]);
-        int32_t hsum_0 = (int32_t)EuclidianDistance_q15(&rx->Eq[j], &rx->Eq[j-4]);
-        hsum_0 += (int32_t)EuclidianDistance_q15(&rx->Eq[j], &rx->Eq[j+4]);
-        rx->Syncfield.Word<<=1;
-        //printf("[%i, %i]", hsum_1, hsum_0);
-        if (hsum_1 < hsum_0) {
-            // Hypothesis 1 wins
-            // This subcarrier was probably phase-reversed before transmission by unknown data.
-            // Save the phase-corrected equalizer value.
-            rx->Eq[j] = htap_1[0];
-            rx->Eq[j+1] = htap_1[1];
-            // Set a bit in the recovered unknown data.
-            rx->Syncfield.Word |= 1;
-        }
-    }
+    rx->Syncfield.Word = syncfield_bpsk_demod(rx->Eq, OFDM_SYNCWORD_DATA_N);
 	
     // Now interpolate equalizer tap values for the odd bins
     for (int i = 1; i < (OFDM_FFT_N-1)>>1; i+=2) {
