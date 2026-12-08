@@ -789,7 +789,7 @@ void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
    // Put unknown data in designated bins.
    printf(" Syncfield: %x\r\n", data);
    for (int i = 0; i < bit_count; i+=2) {
-      int bin = OFDM_SYNCFIELD_BIN(i) << 1;
+      int bin = OFDM_SYNCFIELD_BIN(i>>1) << 1;
       int16_t temp = 0;
       uint32_t dibit = (data >> (bit_count-2)) & 3;
       switch (dibit) {
@@ -805,7 +805,7 @@ void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
             break;
          case 2:
             // 90 phase change
-            temp = offset_buffer[bin];
+            temp = -offset_buffer[bin];
             offset_buffer[bin] = offset_buffer[bin+1];
             offset_buffer[bin+1] = temp;
             printf("%2x", dibit);
@@ -814,7 +814,7 @@ void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
             // 270 phase change
             temp = offset_buffer[bin];
             offset_buffer[bin] = -offset_buffer[bin+1];
-            offset_buffer[bin+1] = -temp;
+            offset_buffer[bin+1] = temp;
             printf("%2x", dibit);
             break;
       }
@@ -1158,7 +1158,7 @@ uint32_t syncfield_bpsk_demod(int16_t *eq, int bit_count) {
 uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
    uint32_t unknown_data = 0;
    for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i+=2) {
-      int bin_index = OFDM_SYNCFIELD_BIN(i);
+      int bin_index = OFDM_SYNCFIELD_BIN(i>>1);
       int j = bin_index << 1;
       int16_t htap_1[2];
       int16_t htap_2[2];
@@ -1166,9 +1166,9 @@ uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
       htap_1[0] = -eq[j];
       htap_1[1] = -eq[j+1];
       htap_2[0] = eq[j+1];
-      htap_2[1] = eq[j];
+      htap_2[1] = -eq[j];
       htap_3[0] = -eq[j+1];
-      htap_3[1] = -eq[j];
+      htap_3[1] = eq[j];
       // Calculate the euclidian distance to the two surrounding equalizer tap values, which lack unknown data
       int32_t hsum_0 = (int32_t)EuclidianDistance_q15(&eq[j], &eq[j-4]);
       hsum_0 += (int32_t)EuclidianDistance_q15(&eq[j], &eq[j+4]);
