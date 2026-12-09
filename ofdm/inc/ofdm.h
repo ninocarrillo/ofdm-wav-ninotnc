@@ -93,9 +93,10 @@ typedef enum ofdm_const_e	{
 
 #define OFDM_MAX_SYMBOL_DATA (OFDM_FFT_N>>1) // Maximum number of bytes carried in a single symbol
 
+
 #define OFDM_SYNCWORD_DATA_N 32
 #define OFDM_SYNCWORD_CRC_N 8
-#define OFDM_SYNCFIELD_MASK (((1<<(OFDM_SYNCWORD_DATA_N-OFDM_SYNCWORD_CRC_N))-1)<<OFDM_SYNCWORD_CRC_N)
+#define OFDM_SYNCFIELD_MASK ((((uint32_t)1<<(OFDM_SYNCWORD_DATA_N-OFDM_SYNCWORD_CRC_N))-1)<<OFDM_SYNCWORD_CRC_N)
 
 #define OFDM_SC_P1_CUTOFF 25
 
@@ -118,8 +119,9 @@ typedef union {
 		uint32_t RandomizerIndex  :OFDM_SYNCFIELD_RANDOMIZER_BITS;
 		uint32_t Constellation    :3;
 		uint32_t PayloadByteCount :12;
+		uint32_t FEC2             :1;
 		uint32_t PerfTrailer      :1;
-		uint32_t Reserved         :3;
+		uint32_t Reserved         :2;
 	} Fields;
 	uint32_t Word;
 } Syncfield_union;

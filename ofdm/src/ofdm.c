@@ -752,18 +752,43 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
   * @param syncfield pointer to register containing sycnfield data
   * @retval none
   */
+void OFDMCalcSyncCRC2(uint32_t *syncfield) {
+	uint32_t crc = 0;
+	uint8_t bytes[3];
+	int shift = OFDM_SYNCWORD_DATA_N - 8;
+	for (int i = 0; i < 3; i++) {
+		bytes[i] = ((*syncfield)>>shift) & 0xFF;
+		shift -= 8;
+	}
+    *syncfield = (*syncfield) & OFDM_SYNCFIELD_MASK;
+	for (int i = 0; i < 3; i++) {
+		crc ^= bytes[i];
+		for (int j = 0; j < 8; j++) {
+			if (crc & 0x80) {
+				crc = (crc << 1) ^ 0x7;
+			} else {
+				crc <<= 1;
+			}
+		}
+	}
+	*syncfield = (*syncfield) | (crc & 0xFF);
+}
+
+/**
+  * @brief Calculate a CRC-8 for the syncfield using the CCITT recommended polynomial.
+  * @param syncfield pointer to register containing sycnfield data
+  * @retval none
+  */
 void OFDMCalcSyncCRC(uint32_t *syncfield) {
-	// Initial conditions all 8 bits in consideration are set.
-	// Treat the syncfield as a 32-bit value with the two high bits zero'd.
 	uint32_t crc = 0;
     *syncfield = (*syncfield) & OFDM_SYNCFIELD_MASK;
-	crc ^= *syncfield;
-	uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCWORD_DATA_N - 8); // Polynomial x^8 + x^2 + x + 1
+	crc = *syncfield;
+	uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCWORD_DATA_N - OFDM_SYNCWORD_CRC_N); // Polynomial x^8 + x^2 + x + 1
 	uint32_t mask = (uint32_t)1<<(OFDM_SYNCWORD_DATA_N - 1);
-	for (int i = 0; i < OFDM_SYNCWORD_DATA_N - 8; i++) {
+	for (int i = 0; i < OFDM_SYNCWORD_DATA_N - OFDM_SYNCWORD_CRC_N; i++) {
 		if (crc & mask) {
 			crc <<= 1;
-			crc ^= poly; 
+			crc ^= poly;
 		} else {
 			crc <<= 1;
 		}
