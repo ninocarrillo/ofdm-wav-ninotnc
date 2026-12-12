@@ -1790,19 +1790,39 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
     if (rx->FirstBin < 1) {
       rx->FirstBin = 1;
     }
+    int16_t best_snr = 0;
+    int16_t worst_snr = 100;
+    int16_t best_bin = 0;
+    int16_t worst_bin = 0;
     for (int i = rx->FirstBin; i <= rx->LastBin; i++) {
         int ii = i<<1;
+        int16_t signal_e;
+        int16_t noise_e;
         if (i % 2 == 0) {
             // This is an even bin, it contains modulation.
-            rx->SignalE += ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
-            rx->SignalE += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
+            signal_e = ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
+            signal_e += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
+            rx->SignalE += signal_e;
         } else {
             // This is an odd bin, it contains noise.
-            rx->NoiseE += ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
-            rx->NoiseE += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
-        }
+            noise_e = ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
+            noise_e += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
+            rx->NoiseE += noise_e;
+            int16_t this_snr = CalcDecibelEnergy(signal_e, noise_e);
+            if (this_snr > best_snr) {
+               best_snr = this_snr;
+               best_bin = i;
+            } else if (this_snr < worst_snr) {
+               worst_snr = this_snr;
+               worst_bin = i;
+            }
+         }
     }
-    // SignalE contains Signal + Noise energy. Remove Noise energy:
+    rx->BestBin = best_bin;
+    rx->WorstBin = worst_bin;
+    rx->BestSNR = best_snr;
+    rx->WorstSNR = worst_snr;
+    // SignalE contains Signal + Noise energy. Remove Signal energy:
     rx->SignalE -= rx->NoiseE;
     if (rx->NoiseE == 0) {
         rx->NoiseE = 1;

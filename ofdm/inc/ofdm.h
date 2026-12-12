@@ -200,6 +200,10 @@ typedef struct {
     int16_t PresyncSNR;
     int16_t PresyncSNRFreeze;
     int32_t AGCFreezeSampleCount;
+    int16_t BestBin;
+    int16_t WorstBin;
+    int16_t BestSNR;
+    int16_t WorstSNR;
     uint16_t PresyncDetectFlag :1;
     uint16_t ValidSyncCRC :1;
 } OFDM_Rx_struct;
