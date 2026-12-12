@@ -163,7 +163,7 @@ void OFDMEqMagSVG(OFDM_Rx_struct *rx, int sequence) {
         printf("Could not create %s.\r\n", work_string);
     } else {
         // Make an SVG viewbox
-        int16_t uc_rad = 1<<rx->ConstShift;
+        int16_t uc_rad = 1<<OFDM_EQ_NORM_BITS;
 		double eq_max_gain = 32767/(double)uc_rad;
 		double xdim = 512;
 		double ydim = 512;
@@ -364,7 +364,7 @@ void OFDMEqSVG(OFDM_Rx_struct *rx, int sequence) {
         printf("Could not create %s.\r\n", work_string);
     } else {
         // Make an SVG viewbox
-        int16_t uc_rad = 1<<rx->ConstShift;
+        int16_t uc_rad = 1<<OFDM_EQ_NORM_BITS;
 		double eq_max_gain = 32767/(double)uc_rad;
         int xdim = 65536;
         int ydim = 65536;

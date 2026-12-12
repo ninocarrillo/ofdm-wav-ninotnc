@@ -42,7 +42,6 @@ typedef enum ofdm_tx_states_e	{
 	OFDM_TX_DATA				// receiving data
 } OFDM_TX_STATE;
 
-
 // Definition of constellations
 // Bits per symbol is constellation define +1
 typedef enum ofdm_const_e	{
@@ -59,7 +58,6 @@ typedef enum ofdm_const_e	{
 
 #define OFDM_CONST_MASK 0x7
 
-
 #define OFDM_BUF2_N ((OFDM_CP_N<<1) + 1)
 #define OFDM_BUF_N ((OFDM_FFT_N + OFDM_BUF2_N) + ((OFDM_FFT_N + OFDM_BUF2_N)>>1))
 
@@ -75,7 +73,8 @@ typedef enum ofdm_const_e	{
 // positive gains with integer math. Lower number means
 // more bits are left of the decimal place and equalizer
 // can therefore provide more amplification.
-#define OFDM_CONST_SHIFT 10
+#define OFDM_EQ_NORM_BITS 14
+#define OFDM_EQ_GAIN_BITS 4
 
 // Scaling metric applied to time-domain samples before RFFT to prevent
 // saturation. Higher number provides more attenuation but reduces 
@@ -85,14 +84,13 @@ typedef enum ofdm_const_e	{
 
 // Scaling metric applied to time-domain samples after RIFFT.
 // Number represents left bit shift.
-#define OFDM_IFFT_SHIFT 1
+#define OFDM_IFFT_SHIFT 2
 
 #define OFDM_PRESYNC_SHIFT 2
 
 #define OFDM_RAND_SEED 0xED
 
 #define OFDM_MAX_SYMBOL_DATA (OFDM_FFT_N>>1) // Maximum number of bytes carried in a single symbol
-
 
 #define OFDM_SYNCWORD_DATA_N 32
 #define OFDM_SYNCWORD_CRC_N 8
@@ -102,7 +100,15 @@ typedef enum ofdm_const_e	{
 
 #define OFDM_PRESYNC_MIN_SNR 8
 
-#define OFDM_SC_ARM_E_THRESH 500
+#define OFDM_SC_ARM_E_THRESH 25
+
+#define OFDM_EQ_LOW_BIN_HINT_LOW_THRESH 10
+#define OFDM_EQ_MID_BIN_HINT_LOW_THRESH 4
+#define OFDM_EQ_HIGH_BIN_HINT_LOW_THRESH 10
+
+#define OFDM_EQ_LOW_BIN_HINT_HIGH_THRESH 0
+#define OFDM_EQ_MID_BIN_HINT_HIGH_THRESH 0
+#define OFDM_EQ_HIGH_BIN_HINT_HIGH_THRESH 0
 
 // OFDM_BLOCK_CODE_MAX + OFDM_BLOCK_CODE_PARITY <= 255
 #define OFDM_BLOCK_CODE_MAX 239
@@ -119,7 +125,7 @@ typedef union {
 		uint32_t RandomizerIndex  :OFDM_SYNCFIELD_RANDOMIZER_BITS;
 		uint32_t Constellation    :3;
 		uint32_t PayloadByteCount :12;
-		uint32_t FEC2             :1;
+        uint32_t FEC2             :1;
 		uint32_t PerfTrailer      :1;
 		uint32_t Reserved         :2;
 	} Fields;
@@ -130,6 +136,7 @@ typedef struct {
 	Syncfield_union Syncfield;
 	uint32_t PayloadByteIndex;
 	uint16_t Randomizer;
+	/*int16_t BasebandSamples[OFDM_FFT_N + OFDM_CP_N];*/
 	int16_t *BasebandSamples;
 	uint8_t *InputData;
 	uint16_t WorkingWord;
@@ -148,7 +155,7 @@ typedef struct {
 	int16_t ECircBuf[OFDM_FFT_N>>1];
 	int16_t P1Index;
 	int16_t CircBuf1[OFDM_BUF_N];
-	int16_t SyncLPF[OFDM_BUF2_N];
+	int16_t *SyncLPF;
 	int16_t CircBuf2[OFDM_BUF2_N];
 	int16_t Eq[OFDM_FFT_N];
 	int16_t EqLowBinMag;
@@ -184,7 +191,6 @@ typedef struct {
 	uint8_t WorkingByte;
 	int FirstBin;
 	int LastBin;
-	int ConstShift;
     int PresyncIndex;
     int PresyncSymbolCount;
 	int32_t SignalE;
@@ -192,11 +198,10 @@ typedef struct {
 	int16_t AppliedPilotAngle;
     int16_t SNR;
     int16_t PresyncSNR;
+    int16_t PresyncSNRFreeze;
     int32_t AGCFreezeSampleCount;
     uint16_t PresyncDetectFlag :1;
-    uint16_t EnableAGC :1;
-	uint16_t ValidSyncCRC :1;
-	int EBreakouts;
+    uint16_t ValidSyncCRC :1;
 } OFDM_Rx_struct;
 
 
@@ -205,6 +210,7 @@ int OFDMBuildSyncSymbol(OFDM_Tx_struct *);
 int OFDMBuildDataSymbol(OFDM_Tx_struct *);
 void OFDMRxInit(OFDM_Rx_struct *);
 int OFDMSyncSearch(OFDM_Rx_struct *, int16_t);
+int OFDMPreSyncSearch(OFDM_Rx_struct *, int16_t);
 void OFDMProcessSyncSymbol(OFDM_Rx_struct *);
 int OFDMDataReceive(OFDM_Rx_struct *, int16_t);
 int OFDMDecode(OFDM_Rx_struct *);

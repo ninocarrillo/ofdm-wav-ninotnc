@@ -6,9 +6,9 @@
 #include <stdlib.h>
 
 const int16_t OFDM_Pilot_Bins[3] = { \
-/* Pilot 0 1500.0000 Hz */	64, \
-/* Pilot 1 1992.1875 Hz */	85, \
-/* Pilot 2 2507.8125 Hz */	107, \
+/* Pilot 0 1500.0000 Hz */ 64, \
+/* Pilot 1 1992.1875 Hz */ 85, \
+/* Pilot 2 2507.8125 Hz */ 107, \
 };
 
 const int OFDM_Pilot_Bin_Inv[3] = {
@@ -690,23 +690,23 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
     int occupied_subcarrier_n = (end_bin - start_bin) + 1;
     for (int i = 0; i < occupied_subcarrier_n; i++) {
         int offset = (start_bin + i)<<1;
-		// Check if this is a pilot or a data subcarrier
-		int pilot = 0;
-		for (int ii = 0; ii < OFDM_PILOT_N; ii++) {
-			if ((start_bin + i) == OFDM_Pilot_Bins[ii]) {
-				pilot = 1;
-			}
-		}
+      // Check if this is a pilot or a data subcarrier
+      int pilot = 0;
+      for (int ii = 0; ii < OFDM_PILOT_N; ii++) {
+         if ((start_bin + i) == OFDM_Pilot_Bins[ii]) {
+            pilot = 1;
+         }
+      }
         if (pilot) {
-			// Put pilots in these carriers.
-			offset_buffer[offset++] = OFDM_PILOT_I;
-			offset_buffer[offset] = OFDM_PILOT_Q;
-		} else {
-			// Otherwise put data in these carriers.
+         // Put pilots in these carriers.
+         offset_buffer[offset++] = OFDM_PILOT_I;
+         offset_buffer[offset] = OFDM_PILOT_Q;
+      } else {
+         // Otherwise put data in these carriers.
             // First we need to ensure there are enough data bits in the WorkingWord to modulate one subcarrier symbol
-			while (tx->WordBits < OFDM_CONST_MAX_BITS) {
-				if (tx->PayloadByteIndex < tx->ExtendedPayloadByteCount) {
-					// Another byte remains.
+         while (tx->WordBits < OFDM_CONST_MAX_BITS) {
+            if (tx->PayloadByteIndex < tx->ExtendedPayloadByteCount) {
+               // Another byte remains.
                     // All the remaining bits (if any) in tx->WorkingWord are on the left side (MSB)
                     // Place the new data in the appropriate position by shifting left as required.
                     int16_t new_byte = ((int16_t)tx->InputData[tx->PayloadByteIndex++]) & 0xFF;
@@ -714,20 +714,18 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
                     new_byte = new_byte ^ StepRandomizer(&tx->Randomizer, tx->RandomizerIndex);
                     //printf("new byte %4x, bit count: %i\r\n", new_byte, tx->WordBits);
                     new_byte <<= (8 - tx->WordBits);
-					tx->WorkingWord |= new_byte;
-					tx->WordBits += 8;
-				} else {
+               tx->WorkingWord |= new_byte;
+               tx->WordBits += 8;
+            } else {
                     // No data remains, insert pseudorandom data
-					tx->WorkingWord |= StepRandomizer(&tx->Randomizer, tx->RandomizerIndex) << (8 - tx->WordBits);
-					tx->WordBits += 8;
-				}
-			}
-            //printf("working word: %4x, bit count: %i\r\n", tx->WorkingWord, tx->WordBits);
-            //printf("mod details:\r\n");
+               tx->WorkingWord |= StepRandomizer(&tx->Randomizer, tx->RandomizerIndex) << (8 - tx->WordBits);
+               tx->WordBits += 8;
+            }
+         }
             OFDMModulate(&offset_buffer[offset], tx->WorkingWord, tx->Syncfield.Fields.Constellation);
             // bits per subcarrier for selected waveform is constellation+1
-			tx->WorkingWord<<=effective_bits_per_symbol;
-			tx->WordBits-=effective_bits_per_symbol;
+         tx->WorkingWord<<=effective_bits_per_symbol;
+         tx->WordBits-=effective_bits_per_symbol;
             tx->PayloadBits-=effective_bits_per_symbol;
             if (tx->PayloadBits < 0) {
                 tx->PayloadBits = 0;
@@ -752,48 +750,23 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
   * @param syncfield pointer to register containing sycnfield data
   * @retval none
   */
-void OFDMCalcSyncCRC2(uint32_t *syncfield) {
-	uint32_t crc = 0;
-	uint8_t bytes[3];
-	int shift = OFDM_SYNCWORD_DATA_N - 8;
-	for (int i = 0; i < 3; i++) {
-		bytes[i] = ((*syncfield)>>shift) & 0xFF;
-		shift -= 8;
-	}
-    *syncfield = (*syncfield) & OFDM_SYNCFIELD_MASK;
-	for (int i = 0; i < 3; i++) {
-		crc ^= bytes[i];
-		for (int j = 0; j < 8; j++) {
-			if (crc & 0x80) {
-				crc = (crc << 1) ^ 0x7;
-			} else {
-				crc <<= 1;
-			}
-		}
-	}
-	*syncfield = (*syncfield) | (crc & 0xFF);
-}
-
-/**
-  * @brief Calculate a CRC-8 for the syncfield using the CCITT recommended polynomial.
-  * @param syncfield pointer to register containing sycnfield data
-  * @retval none
-  */
 void OFDMCalcSyncCRC(uint32_t *syncfield) {
-	uint32_t crc = 0;
+   // Initial conditions all 8 bits in consideration are set.
+   // Treat the syncfield as a 32-bit value with the two high bits zero'd.
+   uint32_t crc = 0;
     *syncfield = (*syncfield) & OFDM_SYNCFIELD_MASK;
-	crc = *syncfield;
-	uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCWORD_DATA_N - OFDM_SYNCWORD_CRC_N); // Polynomial x^8 + x^2 + x + 1
-	uint32_t mask = (uint32_t)1<<(OFDM_SYNCWORD_DATA_N - 1);
-	for (int i = 0; i < OFDM_SYNCWORD_DATA_N - OFDM_SYNCWORD_CRC_N; i++) {
-		if (crc & mask) {
-			crc <<= 1;
-			crc ^= poly;
-		} else {
-			crc <<= 1;
-		}
-	}
-	*syncfield = (*syncfield) | ((crc>>(OFDM_SYNCWORD_DATA_N - 8))&0xFF);
+   crc ^= *syncfield;
+   uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCWORD_DATA_N - 8); // Polynomial x^8 + x^2 + x + 1
+   uint32_t mask = (uint32_t)1<<(OFDM_SYNCWORD_DATA_N - 1);
+   for (int i = 0; i < OFDM_SYNCWORD_DATA_N - 8; i++) {
+      if (crc & mask) {
+         crc <<= 1;
+         crc ^= poly; 
+      } else {
+         crc <<= 1;
+      }
+   }
+   *syncfield = (*syncfield) | ((crc>>(OFDM_SYNCWORD_DATA_N - 8))&0xFF);
 }
 
 void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
@@ -812,7 +785,6 @@ void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
 
 void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
    // Put unknown data in designated bins.
-   printf(" Syncfield: %x\r\n", data);
    for (int i = 0; i < bit_count; i+=2) {
       int bin = OFDM_SYNCFIELD_BIN(i>>1) << 1;
       int16_t temp = 0;
@@ -851,7 +823,6 @@ void syncfield_qpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
 int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
    if (tx->TxPreambleCount > 1) {
       tx->TxPreambleCount--;
-
       for (int i = 0; i < OFDM_PREAMBLE_SAMPLE_COUNT; i++) {
          tx->NCO1Phase = CalcPhaseAdvance(tx->NCO1Phase, (OFDM_PREAMBLE_TONE_1 * DSP_NORM_FREQ) / OFDM_FFT_SAMPLE_RATE);
          tx->NCO2Phase = CalcPhaseAdvance(tx->NCO2Phase, (OFDM_PREAMBLE_TONE_2 * DSP_NORM_FREQ) / OFDM_FFT_SAMPLE_RATE);
@@ -929,9 +900,9 @@ void OFDMRxInit(OFDM_Rx_struct *rx) {
     rx->CircN1 = OFDM_BUF_N;
     rx->CircIndex2 = 0;
     rx->CircN2 = OFDM_BUF2_N;
-	for (int i = 0; i < rx->CircN1; i++) {
-		rx->CircBuf1[i] = 0;
-	}
+   for (int i = 0; i < rx->CircN1; i++) {
+      rx->CircBuf1[i] = 0;
+   }
     for (int i = 0; i < rx->CircN2; i++) {
         rx->CircBuf2[i] = 0;
     }
@@ -1072,11 +1043,10 @@ int16_t DetectSC_7(OFDM_Rx_struct *rx) {
             rx->Delay = OFDM_FFT_N + rx->SyncDelay + (OFDM_BUF2_N>>1);
             rx->SyncResult = 1;
          } else if ((rx->P1MA > rx->ELowLimit) && (rx->E > rx->EHighLimit)) {
-			 rx->SyncArm =  0;
+          rx->SyncArm =  0;
              rx->Delay = OFDM_FFT_N + rx->SyncDelay + (OFDM_BUF2_N>>1);
-			 rx->SyncResult = 1;
-			 rx->EBreakouts++;
-		}
+          rx->SyncResult = 1;
+      }
         if (rx->P1MA > rx->P1Max) {
             rx->P1Max = rx->P1MA;
             rx->SyncDelay = 0;
@@ -1092,8 +1062,8 @@ int16_t DetectSC_7(OFDM_Rx_struct *rx) {
             if ((rx->P1MA > rx->E>>1) && (rx->E > OFDM_SC_ARM_E_THRESH)) {
                 rx->SyncArm = 1;
                 rx->SyncArmEnergy = rx->E;
-				rx->EHighLimit = rx->E + (rx->E>>4);
-				rx->ELowLimit = rx->E - (rx->E>>6);
+            rx->EHighLimit = rx->E + (rx->E>>4);
+            rx->ELowLimit = rx->E - (rx->E>>6);
                 rx->P1Max = 0;
                 rx->SyncDelay = 0;
                 rx->SyncInhibitTimer = 0;
@@ -1121,10 +1091,10 @@ void CalcEqTap(int16_t *ref, int16_t *tap) {
     // so a 14 bit shift is used below.
     // This leaves headroom additive noise in the constellation without
     // saturating int16_t.
-    int32_t mag = ((real * real) >> 14) + ((imag * imag) >> 14);
+    int32_t mag = ((real * real) >> OFDM_EQ_NORM_BITS) + ((imag * imag) >> OFDM_EQ_NORM_BITS);
     if (mag > 0) {
-        real = (real<<OFDM_CONST_SHIFT) / mag;
-        imag = (imag<<OFDM_CONST_SHIFT) / mag;
+        real = (real<<(15-OFDM_EQ_GAIN_BITS)) / mag;
+        imag = (imag<<(15-OFDM_EQ_GAIN_BITS)) / mag;
         tap[0] = (int16_t)real;
         // Negate imaginary part to take conjugate.
         tap[1] = -(int16_t)imag;
@@ -1142,7 +1112,7 @@ void CalcEqTap(int16_t *ref, int16_t *tap) {
   */
 void OFDMAdjSTO(OFDM_Rx_struct *rx, int sto_adj) {
     for (int i = 0; i < OFDM_FFT_N>>1; i++) {
-		int32_t scale_factor = (1 + FFT_EXTERNAL_Q_BITS) - OFDM_FFT_STAGE_N;
+      int32_t scale_factor = (1 + FFT_EXTERNAL_Q_BITS) - OFDM_FFT_STAGE_N;
         int32_t k = ((int32_t)sto_adj * (int32_t)i) << scale_factor;
         ComplexRotate_q15(&rx->FFTBuf[i<<1], k);
     }
@@ -1300,7 +1270,7 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
 
     // Now go thru the list of bins with uknown data and test bit hypotheses.
     rx->Syncfield.Word = syncfield_qpsk_demod(rx->Eq, OFDM_SYNCWORD_DATA_N);
-	
+   
     // Now interpolate equalizer tap values for the odd bins
     for (int i = 1; i < (OFDM_FFT_N-1)>>1; i+=2) {
         int j = i << 1;
@@ -1361,53 +1331,52 @@ int16_t near_div(int32_t big, int16_t small) {
 int16_t calc_pilot_angle(int16_t *iq) {
     int16_t ofdm_pilot_n = OFDM_PILOT_N;
     int32_t angle_sum = 0;
-	 int32_t angle_mem[ofdm_pilot_n];
+    int32_t angle_mem[ofdm_pilot_n];
     for (int i = 0; i < ofdm_pilot_n; i++) {
         int bin_i = OFDM_Pilot_Bins[i] << 1;
-		  // Determine phase of this pilot, normalized to pi radians = 32768
+        // Determine phase of this pilot, normalized to pi radians = 32768
         int32_t angle = ApproxATan2_q15(iq[bin_i], iq[bin_i+1]);
 
         // Normalize angle to bin number
         angle = (angle * (int32_t)OFDM_Pilot_Bin_Inv[i]) >> 15;
-		  angle_mem[i] = angle;
+        angle_mem[i] = angle;
         angle_sum += (int32_t)angle;
         //printf("\r\npilot %i:%i+%ij, %i |  ", i, iq[bin_i], iq[bin_i+1], angle);
     }
     //angle_sum /= ofdm_pilot_n;
     angle_sum = near_div(angle_sum, ofdm_pilot_n);
     //printf("\r\nAverage angle per bin: %i\r\n", angle_sum);
-	if (1) {
-    	// Exclude the subcarrier most distant from the mean.
-    	int16_t distances[ofdm_pilot_n];
-    	for (int i = 0; i < ofdm_pilot_n; i++) {
-    		if (angle_mem[i] > angle_sum) {
-    			distances[i] = angle_mem[i] - angle_sum;
-    		} else {
-    			distances[i] = angle_sum - angle_mem[i];
-    		}
-    	}
-    	int ex_i = 0;
-    	int16_t max = 0;
-    	for (int i = 0; i < ofdm_pilot_n; i++) {
-    		if (distances[i] > max) {
-    			ex_i = i;
-    			max = distances[i];
-    		}
-    	}
-    	// calculate the angle sum without outlier
-    	angle_sum = 0;
-    	for (int i = 0; i < ofdm_pilot_n; i++) {
-    		if (i != ex_i) {
-    			angle_sum += angle_mem[i];
-    		}
-    	}
-    	//angle_sum /= (ofdm_pilot_n - 1);
+   if (1) {
+      // Exclude the subcarrier most distant from the mean.
+      int16_t distances[ofdm_pilot_n];
+      for (int i = 0; i < ofdm_pilot_n; i++) {
+         if (angle_mem[i] > angle_sum) {
+            distances[i] = angle_mem[i] - angle_sum;
+         } else {
+            distances[i] = angle_sum - angle_mem[i];
+         }
+      }
+      int ex_i = 0;
+      int16_t max = 0;
+      for (int i = 0; i < ofdm_pilot_n; i++) {
+         if (distances[i] > max) {
+            ex_i = i;
+            max = distances[i];
+         }
+      }
+      // calculate the angle sum without outlier
+      angle_sum = 0;
+      for (int i = 0; i < ofdm_pilot_n; i++) {
+         if (i != ex_i) {
+            angle_sum += angle_mem[i];
+         }
+      }
+      //angle_sum /= (ofdm_pilot_n - 1);
         angle_sum = near_div(angle_sum, ofdm_pilot_n-1);
     }
     //printf("Angle division: %i\r\n", angle_sum);
-	return (int16_t)angle_sum;
+   return (int16_t)angle_sum;
 }
-
 
 /**
   * @brief evaluate pilot subcarriers in this data symbol determine and remove sample time offset
@@ -1421,21 +1390,20 @@ void OFDMPilotTiming(OFDM_Rx_struct *rx) {
     // to magnitude 16384, and all pilot tones have zero phase
     // at transmission. 
     
-	// angle_err is in units of radians scaled so 32768 = pi radians
-   // calc_pilot_angle returns average phase error per bin
-	int16_t angle_err = calc_pilot_angle(rx->FFTBuf);
-	
-	//printf("Uncorrected pilot angle err %i\r\n", angle_err);
+   // angle_err is in units of radians scaled so 32768 = pi radians
+   int16_t angle_err = calc_pilot_angle(rx->FFTBuf);
+   
+   //printf("Uncorrected pilot angle err %i\r\n", angle_err);
     if (angle_err != 0) {
         for (int i = 0; i < OFDM_FFT_N>>1; i++) {
             int bin_i = i<<1;
-            int32_t rotation = (int32_t)angle_err * (int32_t)i;
-			// ComplexRotate_q15 expects units pi = 32768.
+            int16_t rotation = angle_err * (int32_t)i;
+         // ComplexRotate_q15 expects units pi = 32768.
             ComplexRotate_q15(&rx->FFTBuf[bin_i], rotation);
         }
     }
-	
-	rx->AppliedPilotAngle = angle_err;
+   
+   rx->AppliedPilotAngle = angle_err;
 }
 
 /**
@@ -1641,7 +1609,6 @@ int OFDMDemodulate2(OFDM_Rx_struct *rx) {
 
 int16_t OFDMDetectPresync(OFDM_Rx_struct *rx) {
     RFFT(rx->FFTBuf, OFDM_FFT_STAGE_N);
-    // Calculate the energy in bins 65 and 67
     int i = OFDM_PREAMBLE_BIN_1<<1;
     int32_t tone_1_e = ((int32_t)rx->FFTBuf[i] * (int32_t)rx->FFTBuf[i])>>15;
     i++;
@@ -1651,6 +1618,7 @@ int16_t OFDMDetectPresync(OFDM_Rx_struct *rx) {
     i++;
     tone_2_e += ((int32_t)rx->FFTBuf[i] * (int32_t)rx->FFTBuf[i])>>15;
     int32_t noise_e = 0;
+    // Calculate noise from odd bins
     int j = (OFDM_PREAMBLE_BIN_1 + 1)<<1;
     for (int i = 0; i < 32; i++) {
         noise_e += ((int32_t)rx->FFTBuf[j] * (int32_t)rx->FFTBuf[j])>>15;
@@ -1751,7 +1719,7 @@ int OFDMPreSyncSearch(OFDM_Rx_struct *rx, int16_t sample) {
   * @retval number of complete data bytes available in rx->DataBuf
   */
 int OFDMDataReceive(OFDM_Rx_struct *rx, int16_t sample) {
-	// Collect and demodulate one data symbol.
+   // Collect and demodulate one data symbol.
     // Advance the circular buffer index.
     rx->CircIndex1++;
     if (rx->CircIndex1 >= rx->CircN1) {
@@ -1761,9 +1729,9 @@ int OFDMDataReceive(OFDM_Rx_struct *rx, int16_t sample) {
     rx->CircBuf1[rx->CircIndex1] = sample;
 
     rx->SampleCount++;
-	// Check if we've collected enough samples to perform RFFT.
-	if (rx->SampleCount >= OFDM_FFT_N + OFDM_CP_N) {
-		rx->SampleCount = 0;
+   // Check if we've collected enough samples to perform RFFT.
+   if (rx->SampleCount >= OFDM_FFT_N + OFDM_CP_N) {
+      rx->SampleCount = 0;
         // Advance SyncOffset one symbol.
         rx->SyncOffset += (OFDM_FFT_N + OFDM_CP_N);
         if (rx->SyncOffset >= rx->CircN1) {
@@ -1778,7 +1746,7 @@ int OFDMDataReceive(OFDM_Rx_struct *rx, int16_t sample) {
             }
         }
 
-		 RFFT(rx->FFTBuf, OFDM_FFT_STAGE_N);
+       RFFT(rx->FFTBuf, OFDM_FFT_STAGE_N);
 
         OFDMAdjSTO(rx, OFDM_STO_ADJ);
 
@@ -1788,23 +1756,23 @@ int OFDMDataReceive(OFDM_Rx_struct *rx, int16_t sample) {
             int j = i << 1;
             x[0] = rx->FFTBuf[j];
             x[1] = rx->FFTBuf[j+1];
-            ComplexMul_var(&rx->Eq[j], x, &rx->FFTBuf[j], OFDM_CONST_SHIFT);
+            ComplexMul_var(&rx->Eq[j], x, &rx->FFTBuf[j], 15-OFDM_EQ_GAIN_BITS);
         }
 
         // Apply pilot tone constellation rotatoin
         OFDMPilotTiming(rx);
 
-		// Return number of decoded bytes.
+      // Return number of decoded bytes.
         int decoded_byte_count = OFDMDemodulate2(rx);
         rx->BytesRemaining -= decoded_byte_count;
         if (rx->BytesRemaining < 0) {
             decoded_byte_count += rx->BytesRemaining;
             rx->BytesRemaining = 0;
         }
-		return decoded_byte_count;
-	}
+      return decoded_byte_count;
+   }
 
-	return 0;
+   return 0;
 }
 
 /**
@@ -1866,7 +1834,6 @@ void OFDMProcessSyncSymbol(OFDM_Rx_struct *rx) {
     if ((syncfield == rx->Syncfield.Word) && (syncfield != 0)) {
         rx->BytesRemaining = rx->Syncfield.Fields.PayloadByteCount;
         rx->ValidSyncCRC = 1;
-        rx->ConstShift = OFDM_CONST_SHIFT;
     } else {
         rx->Syncfield.Word = 0;
         rx->BytesRemaining = 0;
