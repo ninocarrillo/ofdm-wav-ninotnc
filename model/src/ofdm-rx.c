@@ -120,8 +120,6 @@ int main(int arg_count, char* arg_values[]) {
 						
 						// Draw some SVG files
 						OFDMSyncSVG(&Receiver, &OFDM_Dev, sync_count);
-						OFDMEqSVG(&Receiver, sync_count);
-						OFDMEqMagSVG(&Receiver, sync_count);
 						//printf("STO: %i\r\n", OFDMCalcSTO(&Receiver));
 						
 						if (Receiver.ValidSyncCRC > 0) {
@@ -138,6 +136,8 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Eq Low Mag: %i\r\n", Receiver.EqLowBinMag);
 							printf("Eq Mid Mag: %i\r\n", Receiver.EqMidBinMag);
 							printf("Eq High Mag: %i\r\n", Receiver.EqHighBinMag);
+							OFDMEqSVG(&Receiver, sync_count);
+							OFDMEqMagSVG(&Receiver, sync_count);
 
 							if (Receiver.Syncfield.Fields.PayloadByteCount > 0) {
 								// Only change to receive state if there are data bytes to follow.
