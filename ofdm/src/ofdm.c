@@ -1283,9 +1283,9 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
         rx->Eq[j] = (rx->Eq[j+2]>>1) + (rx->Eq[j-2]>>1);
     }
     // Calculate equalizer magnitudes at certain bins for user feedback:
-    rx->EqLowBinMag = ScaledMag_q15(&rx->Eq[OFDM_START_BIN<<1]);
-    rx->EqHighBinMag = ScaledMag_q15(&rx->Eq[OFDM_END_BIN<<1]);
-    rx->EqMidBinMag = ScaledMag_q15(&rx->Eq[((OFDM_END_BIN - OFDM_START_BIN)>>1) + OFDM_START_BIN]);
+    rx->EqLowBinMag = ScaledMag_q15(&rx->Eq[OFDM_START_BIN<<1])>>(15 - OFDM_EQ_GAIN_BITS);
+    rx->EqHighBinMag = ScaledMag_q15(&rx->Eq[OFDM_END_BIN<<1])>>(15 - OFDM_EQ_GAIN_BITS);
+    rx->EqMidBinMag = ScaledMag_q15(&rx->Eq[((OFDM_END_BIN - OFDM_START_BIN)>>1) + OFDM_START_BIN])>>(15 - OFDM_EQ_GAIN_BITS);
 }
 
 
