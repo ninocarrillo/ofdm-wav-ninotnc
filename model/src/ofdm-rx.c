@@ -132,6 +132,7 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Signal E %i\r\n", Receiver.SignalE);
 							printf("Noise E %i\r\n", Receiver.NoiseE);
 							printf("Est SNR: %i\r\n", CalcDecibelEnergy(Receiver.SignalE, Receiver.NoiseE));
+							printf("Worst Bin %i, SNR: %i\r\n", Receiver.WorstBin, Receiver.WorstSNR);
 							printf("Eq Low Bin: [%i,%i]\r\n", Receiver.Eq[OFDM_START_BIN<<1], Receiver.Eq[(OFDM_START_BIN<<1)+1]);
 							printf("Eq Low Mag: %i\r\n", Receiver.EqLowBinMag);
 							printf("Eq Mid Mag: %i\r\n", Receiver.EqMidBinMag);
