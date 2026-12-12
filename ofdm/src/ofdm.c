@@ -1792,8 +1792,11 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
     }
     rx->WorstBin = 0;
     rx->WorstSNR = 100;
-    int16_t signal_e;
-    int16_t noise_e;
+    rx->BestBin = 0;
+    rx->BestSNR = 0;
+    int32_t signal_e;
+    int32_t noise_e;
+    int32_t bin_count = (rx->LastBin - rx->FirstBin) >> 1;
     for (int i = rx->FirstBin; i <= rx->LastBin; i++) {
         int ii = i<<1;
         if (i % 2 == 0) {
@@ -1807,10 +1810,19 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
             noise_e += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
             rx->NoiseE += noise_e;
             signal_e -= noise_e;
+            signal_e *= bin_count;
+            noise_e *= bin_count;
+            if (noise_e < 1) {
+               noise_e = 1;
+            }
             int16_t snr = CalcDecibelEnergy(signal_e, noise_e);
-            if (snr < rx->WorstSNR) {
+            if (snr <= rx->WorstSNR) {
                rx->WorstSNR = snr;
                rx->WorstBin = i;
+            } 
+            if (snr >= rx->BestSNR) {
+               rx->BestSNR = snr;
+               rx->BestBin = i;
             }
         }
     }

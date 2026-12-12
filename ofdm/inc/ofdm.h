@@ -136,8 +136,11 @@ typedef struct {
 	Syncfield_union Syncfield;
 	uint32_t PayloadByteIndex;
 	uint16_t Randomizer;
-	/*int16_t BasebandSamples[OFDM_FFT_N + OFDM_CP_N];*/
+#if defined(__dsPIC33EP512GP502__) || (__dsPIC33EP256GP502__)
+	int16_t BasebandSamples[OFDM_FFT_N + OFDM_CP_N];
+#else
 	int16_t *BasebandSamples;
+#endif
 	uint8_t *InputData;
 	uint16_t WorkingWord;
     int RandomizerIndex;
@@ -155,7 +158,11 @@ typedef struct {
 	int16_t ECircBuf[OFDM_FFT_N>>1];
 	int16_t P1Index;
 	int16_t CircBuf1[OFDM_BUF_N];
+#if defined(__dsPIC33EP512GP502__) || (__dsPIC33EP256GP502__)
 	int16_t *SyncLPF;
+#else
+	int16_t SyncLPF[OFDM_BUF2_N];
+#endif
 	int16_t CircBuf2[OFDM_BUF2_N];
 	int16_t Eq[OFDM_FFT_N];
 	int16_t EqLowBinMag;
@@ -195,6 +202,8 @@ typedef struct {
     int PresyncSymbolCount;
     int16_t WorstSNR;
     int16_t WorstBin;
+    int16_t BestSNR;
+    int16_t BestBin;
 	int32_t SignalE;
 	int32_t NoiseE;
 	int16_t AppliedPilotAngle;

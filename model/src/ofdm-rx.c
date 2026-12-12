@@ -128,11 +128,12 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Constellation: %i\r\n", Receiver.Syncfield.Fields.Constellation);
 							printf("Randomizer %i\r\n", Receiver.Syncfield.Fields.RandomizerIndex);
 							printf("Payload Byte Count: %i\r\n", Receiver.Syncfield.Fields.PayloadByteCount);
-							printf("FEC Bit: %i\r\n", Receiver.Syncfield.Fields.FEC);
+							printf("FEC Field: %i\r\n", Receiver.Syncfield.Fields.FEC);
 							printf("Signal E %i\r\n", Receiver.SignalE);
 							printf("Noise E %i\r\n", Receiver.NoiseE);
 							printf("Est SNR: %i\r\n", CalcDecibelEnergy(Receiver.SignalE, Receiver.NoiseE));
 							printf("Worst Bin %i, SNR: %i\r\n", Receiver.WorstBin, Receiver.WorstSNR);
+							printf("Best Bin %i, SNR: %i\r\n", Receiver.BestBin, Receiver.BestSNR);
 							printf("Eq Low Bin: [%i,%i]\r\n", Receiver.Eq[OFDM_START_BIN<<1], Receiver.Eq[(OFDM_START_BIN<<1)+1]);
 							printf("Eq Low Mag: %i\r\n", Receiver.EqLowBinMag);
 							printf("Eq Mid Mag: %i\r\n", Receiver.EqMidBinMag);
