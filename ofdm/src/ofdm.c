@@ -1792,8 +1792,8 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
     }
     rx->WorstBin = 0;
     rx->WorstSNR = 100;
-     int16_t signal_e;
-     int16_t noise_e;
+    int16_t signal_e;
+    int16_t noise_e;
     for (int i = rx->FirstBin; i <= rx->LastBin; i++) {
         int ii = i<<1;
         if (i % 2 == 0) {
