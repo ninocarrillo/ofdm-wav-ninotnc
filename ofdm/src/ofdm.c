@@ -919,6 +919,11 @@ int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
       RIFFT(offset_buffer, OFDM_FFT_STAGE_N);
 
       normalize_ifft_bw(tx);
+	  
+	  // Double gain of the sync symbol since only half the carriers are modulated.
+	  for (int i = 0; i < OFDM_FFT_N; i++) {
+		  offset_buffer[i] = ((int32_t)offset_buffer[i] * (int32_t)(OFDM_PRESYNC_GAIN * 32768)) >> 15;
+	  }
 
       // Create cyclic prefix by copying the end samples to the beginning.
       for (int i = 0; i < OFDM_CP_N; i++){
@@ -1259,6 +1264,10 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
         // by adjusting the gain in the line below. Once AGC gains are set somewhere prior
         // in the processing chain, this gain value can remain fixed.
         rx->FFTBuf[i] = rx->CircBuf1[copy_index++]>>OFDM_FFT_SHIFT;
+	  
+		// Account for added gain of the sync symbol.
+		rx->FFTBuf[i] = ((int32_t)rx->FFTBuf[i] * (int32_t)(32768 / OFDM_PRESYNC_GAIN)) >> 15;
+		
         if (copy_index >= rx->CircN1) {
             copy_index = 0;
         }

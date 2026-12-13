@@ -117,6 +117,8 @@ typedef enum ofdm_const_e	{
 #define OFDM_SYNCFIELD_RANDOMIZER_BITS 2
 #define OFDM_SYNCFIELD_RANDOMIZER_MASK ((1<<OFDM_SYNCFIELD_RANDOMIZER_BITS)-1)
 
+#define OFDM_PRESYNC_GAIN 1.5
+
 typedef union {
 	struct {
 		uint32_t CRC8             :8;
