@@ -201,10 +201,6 @@ typedef struct {
 	int LastBin;
     int PresyncIndex;
     int PresyncSymbolCount;
-    int16_t WorstSNR;
-    int16_t WorstBin;
-    int16_t BestSNR;
-    int16_t BestBin;
 	int32_t SignalE;
 	int32_t NoiseE;
 	int16_t AppliedPilotAngle;

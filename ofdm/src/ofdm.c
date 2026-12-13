@@ -1821,10 +1821,6 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
     if (rx->FirstBin < 1) {
       rx->FirstBin = 1;
     }
-    rx->WorstBin = 0;
-    rx->WorstSNR = 100;
-    rx->BestBin = 0;
-    rx->BestSNR = 0;
     int32_t signal_e = 0;
     int32_t noise_e;
     int32_t bin_count = (rx->LastBin - rx->FirstBin) >> 1;
@@ -1832,29 +1828,12 @@ void OFDMCalcSNR(OFDM_Rx_struct *rx) {
         int ii = i<<1;
         if (i % 2 == 0) {
             // This is an even bin, it contains modulation.
-            signal_e = ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
-            signal_e += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
-            rx->SignalE += signal_e;
+            rx->SignalE += ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
+            rx->SignalE += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
         } else {
             // This is an odd bin, it contains noise.
-            noise_e = ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
-            noise_e += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
-            rx->NoiseE += noise_e;
-            signal_e -= noise_e;
-            signal_e *= bin_count;
-            noise_e *= bin_count;
-            if (noise_e < 1) {
-               noise_e = 1;
-            }
-            int16_t snr = CalcDecibelEnergy(signal_e, noise_e);
-            if (snr <= rx->WorstSNR) {
-               rx->WorstSNR = snr;
-               rx->WorstBin = i;
-            } 
-            if (snr >= rx->BestSNR) {
-               rx->BestSNR = snr;
-               rx->BestBin = i;
-            }
+            rx->NoiseE += ((int32_t)rx->FFTBuf[ii] * (int32_t)rx->FFTBuf[ii])>>(15-OFDM_FFT_SHIFT);
+            rx->NoiseE += ((int32_t)rx->FFTBuf[ii+1] * (int32_t)rx->FFTBuf[ii+1])>>(15-OFDM_FFT_SHIFT);
         }
     }
     // SignalE contains Signal + Noise energy. Remove Noise energy:
