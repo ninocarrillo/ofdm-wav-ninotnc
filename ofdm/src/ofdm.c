@@ -17,6 +17,28 @@ const int OFDM_Pilot_Bin_Inv[3] = {
     306, \
 };
 
+const int32_t OFDM_HalfBand_Tx_Gains[8] = { \
+   32768 * 1.0, \
+   32768 * 1.0, \
+   32768 * 1.7071, \
+   32768 * 1.7071, \
+   32768 * 1.7071, \
+   32768 * 1.7071, \
+   32768 * 1.7071, \
+   32768 * 1.7071, \
+};
+
+const int32_t OFDM_HalfBand_Rx_Gains[8] = { \
+   32768 * 1.0, \
+   32768 * 1.0, \
+   32768 / 1.7071, \
+   32768 / 1.7071, \
+   32768 / 1.7071, \
+   32768 / 1.7071, \
+   32768 / 1.7071, \
+   32768 / 1.7071, \
+};
+
 // Generated with:  ./prn 0x201b 16 1 0xFFFF 0x5555
 const uint16_t OFDM_Syncword[16] = { \
 /* 00 */ 0x2aa7, \
@@ -750,7 +772,7 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
 
     if (tx->Syncfield.Fields.HalfBand) {
       for (int i = 0; i < OFDM_FFT_N; i++) {
-         tx->BasebandSamples[i] = ((int32_t)tx->BasebandSamples[i] * (int32_t)(OFDM_HALFBAND_GAIN*32768)) >> 15;
+         tx->BasebandSamples[i] = ((int32_t)tx->BasebandSamples[i] * OFDM_HalfBand_Tx_Gains[tx->Syncfield.Fields.Constellation]) >> 15;
       }
     }
 
@@ -1773,7 +1795,7 @@ int OFDMDataReceive(OFDM_Rx_struct *rx, int16_t sample) {
 
           if (rx->Syncfield.Fields.HalfBand) {
             for (int i = 0; i < OFDM_FFT_N; i++) {
-               rx->FFTBuf[i] = ((int32_t)rx->FFTBuf[i] * (int32_t)(32768/OFDM_HALFBAND_GAIN)) >> 15;
+               rx->FFTBuf[i] = ((int32_t)rx->FFTBuf[i] * OFDM_HalfBand_Rx_Gains[rx->Syncfield.Fields.Constellation]) >> 15;
             }
           }
 
