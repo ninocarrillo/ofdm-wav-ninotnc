@@ -117,17 +117,18 @@ typedef enum ofdm_const_e	{
 #define OFDM_SYNCFIELD_RANDOMIZER_BITS 2
 #define OFDM_SYNCFIELD_RANDOMIZER_MASK ((1<<OFDM_SYNCFIELD_RANDOMIZER_BITS)-1)
 
+#define OFDM_HALFBAND_GAIN 1.7071
+
 typedef union {
 	struct {
 		uint32_t CRC8             :8;
-		uint32_t FEC              :1;
+		uint32_t FEC              :3;
 		uint32_t Bandwidth        :2;
 		uint32_t RandomizerIndex  :OFDM_SYNCFIELD_RANDOMIZER_BITS;
 		uint32_t Constellation    :3;
 		uint32_t PayloadByteCount :12;
-        uint32_t FEC2             :1;
 		uint32_t PerfTrailer      :1;
-		uint32_t Reserved         :2;
+		uint32_t HalfBand         :1;
 	} Fields;
 	uint32_t Word;
 } Syncfield_union;

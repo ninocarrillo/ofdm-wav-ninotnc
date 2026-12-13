@@ -129,6 +129,7 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Randomizer %i\r\n", Receiver.Syncfield.Fields.RandomizerIndex);
 							printf("Payload Byte Count: %i\r\n", Receiver.Syncfield.Fields.PayloadByteCount);
 							printf("FEC Field: %i\r\n", Receiver.Syncfield.Fields.FEC);
+							printf("HalfBand Field: %i\r\n", Receiver.Syncfield.Fields.HalfBand);
 							printf("Signal E %i\r\n", Receiver.SignalE);
 							printf("Noise E %i\r\n", Receiver.NoiseE);
 							printf("Est SNR: %i\r\n", CalcDecibelEnergy(Receiver.SignalE, Receiver.NoiseE));
