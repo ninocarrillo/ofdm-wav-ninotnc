@@ -92,7 +92,6 @@ int main(int arg_count, char* arg_values[]) {
 	int reject_count = 0;
 	int symbol_count = 0;
 	int16_t dc_offset = 0;
-	Receiver.EBreakouts = 0;
 	while((read_count = fread(input_buffer, sizeof(input_buffer[0]), 2048, input_wav_file)) > 0) {
 		for (int i = 0; i < read_count; i++) {
 			int sample_exists = 0;
@@ -121,8 +120,6 @@ int main(int arg_count, char* arg_values[]) {
 						
 						// Draw some SVG files
 						OFDMSyncSVG(&Receiver, &OFDM_Dev, sync_count);
-						OFDMEqSVG(&Receiver, sync_count);
-						OFDMEqMagSVG(&Receiver, sync_count);
 						//printf("STO: %i\r\n", OFDMCalcSTO(&Receiver));
 						
 						if (Receiver.ValidSyncCRC > 0) {
@@ -131,7 +128,8 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Constellation: %i\r\n", Receiver.Syncfield.Fields.Constellation);
 							printf("Randomizer %i\r\n", Receiver.Syncfield.Fields.RandomizerIndex);
 							printf("Payload Byte Count: %i\r\n", Receiver.Syncfield.Fields.PayloadByteCount);
-							printf("FEC Bit: %i\r\n", Receiver.Syncfield.Fields.FEC);
+							printf("FEC Field: %i\r\n", Receiver.Syncfield.Fields.FEC);
+							printf("HalfBand Field: %i\r\n", Receiver.Syncfield.Fields.HalfBand);
 							printf("Signal E %i\r\n", Receiver.SignalE);
 							printf("Noise E %i\r\n", Receiver.NoiseE);
 							printf("Est SNR: %i\r\n", CalcDecibelEnergy(Receiver.SignalE, Receiver.NoiseE));
@@ -139,6 +137,8 @@ int main(int arg_count, char* arg_values[]) {
 							printf("Eq Low Mag: %i\r\n", Receiver.EqLowBinMag);
 							printf("Eq Mid Mag: %i\r\n", Receiver.EqMidBinMag);
 							printf("Eq High Mag: %i\r\n", Receiver.EqHighBinMag);
+							OFDMEqSVG(&Receiver, sync_count);
+							OFDMEqMagSVG(&Receiver, sync_count);
 
 							if (Receiver.Syncfield.Fields.PayloadByteCount > 0) {
 								// Only change to receive state if there are data bytes to follow.
@@ -218,7 +218,6 @@ int main(int arg_count, char* arg_values[]) {
 	printf("Valid payload packets decoded: %i\r\n", packet_count);
 	printf("Valid empty packets decoded: %i\r\n", empty_packet_count);
 	printf("Packets rejected for CRC: %i\r\n", reject_count);
-	printf("E Breakouts: %i\r\n", Receiver.EBreakouts);
 	printf("Done.\r\n");
 
 

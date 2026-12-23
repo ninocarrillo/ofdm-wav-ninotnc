@@ -147,8 +147,11 @@ int16_t ScaledSquareRoot_q15(uint16_t x) {
 }
 
 int16_t ScaledMag_q15(int16_t *x) {
-    int32_t mag = (((int32_t)x[0] * (int32_t)x[0]) + ((int32_t)x[1] * (int32_t)x[1])) >> 16;
-    return SquareRootTable[(mag>>6) & 0x3FF]>>6;
+    int32_t mag = (((int32_t)x[0] * (int32_t)x[0]) + ((int32_t)x[1] * (int32_t)x[1]));
+    mag = mag + (((int32_t)1<<15)-1);
+    mag = mag>>16;
+    mag = (mag + ((1<<3)-1))>>4;
+    return SquareRootTable[mag & 0x3FF]<<4;
 }
 
 const int16_t SineSamples[676] = {  \

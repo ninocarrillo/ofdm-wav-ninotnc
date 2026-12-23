@@ -62,19 +62,21 @@ void clip_samples(int16_t *buf, int count, int max) {
 
 int main(int arg_count, char* arg_values[]) {
 	
-	if (arg_count < 7) {
+	if (arg_count < 8) {
 		printf("Not enough arguments.\r\n");
-		printf("Usage:\r\nofdm-tx.exe <input text file> <output wav file> <constellation> <FEC> <presync 20ms> <interp rate>\r\n");
+		printf("Usage:\r\nofdm-tx.exe <input text file> <output wav file> <constellation> <FEC> <half band> <presync 20ms> <interp rate>\r\n");
 		return(-1);
 	}
 
 	int const_arg = atoi(arg_values[3]);
 
-	int block_code_arg = atoi(arg_values[4]);
+	int fec_arg = atoi(arg_values[4]);
 
-	int presync_arg = atoi(arg_values[5]);
+	int halfband_arg = atoi(arg_values[5]);
 
-	int interp_rate_arg = atoi(arg_values[6]);
+	int presync_arg = atoi(arg_values[6]);
+
+	int interp_rate_arg = atoi(arg_values[7]);
 	
 	FILE *input_file;
 	input_file = fopen(arg_values[1], "r");
@@ -150,7 +152,8 @@ int main(int arg_count, char* arg_values[]) {
 		Transmitter.Randomizer = OFDM_RAND_SEED;
 		Transmitter.Syncfield.Word = 0;
 		Transmitter.Syncfield.Fields.Constellation = const_arg & 7;
-		Transmitter.Syncfield.Fields.FEC = block_code_arg & 1;
+		Transmitter.Syncfield.Fields.FEC = fec_arg & 3;
+		Transmitter.Syncfield.Fields.HalfBand = halfband_arg & 1;
 		Transmitter.Syncfield.Fields.RandomizerIndex = Transmitter.RandomizerIndex;
 		Transmitter.TxPreambleCount = presync_arg;
 
@@ -271,7 +274,6 @@ int main(int arg_count, char* arg_values[]) {
 	printf("Total packets generated: %i\r\n", packet_count);
 	printf("Zero-length packet count: %i\r\n", zero_length_count);
 	printf("Data packet count: %i\r\n", packet_count-zero_length_count);
-	printf("OFDM SYNCFIELD MASK %x\r\n", OFDM_SYNCFIELD_MASK);
 	printf("Done.\r\n");
 	return(0);
 }
