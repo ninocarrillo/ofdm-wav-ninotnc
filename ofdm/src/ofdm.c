@@ -795,9 +795,9 @@ void OFDMCalcSyncCRC(uint32_t *syncfield) {
    uint32_t crc = 0;
     *syncfield = (*syncfield) & OFDM_SYNCFIELD_MASK;
    crc ^= *syncfield;
-   uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCWORD_DATA_N - 8); // Polynomial x^8 + x^2 + x + 1
-   uint32_t mask = (uint32_t)1<<(OFDM_SYNCWORD_DATA_N - 1);
-   for (int i = 0; i < OFDM_SYNCWORD_DATA_N - 8; i++) {
+   uint32_t poly = (uint32_t)0x07<<(OFDM_SYNCFIELD_DATA_BITS - 8); // Polynomial x^8 + x^2 + x + 1
+   uint32_t mask = (uint32_t)1<<(OFDM_SYNCFIELD_DATA_BITS - 1);
+   for (int i = 0; i < OFDM_SYNCFIELD_DATA_BITS - 8; i++) {
       if (crc & mask) {
          crc <<= 1;
          crc ^= poly; 
@@ -805,14 +805,14 @@ void OFDMCalcSyncCRC(uint32_t *syncfield) {
          crc <<= 1;
       }
    }
-   *syncfield = (*syncfield) | ((crc>>(OFDM_SYNCWORD_DATA_N - 8))&0xFF);
+   *syncfield = (*syncfield) | ((crc>>(OFDM_SYNCFIELD_DATA_BITS - 8))&0xFF);
 }
 
 void syncfield_bpsk_mod(int16_t *offset_buffer, uint32_t data, int bit_count) {
    // Put unknown data in designated bins.
    for (int i = 0; i < bit_count; i++) {
      if ((data >> (bit_count-1)) & 1) {
-         // Consume the data word MSB first, starting at bit OFDM_SYNCWORD_DATA_N.
+         // Consume the data word MSB first, starting at bit OFDM_SYNCFIELD_DATA_BITS.
          // If this bit is set, invert the phase of this subcarrier.
          // offset_buffer index is doubled because imaginary values are interleaved
          // and only the real values are modulated in the syncword.
@@ -904,7 +904,7 @@ int OFDMBuildSyncSymbol(OFDM_Tx_struct *tx) {
       }
       // Form the sync data field
       OFDMCalcSyncCRC(&tx->Syncfield.Word);
-      syncfield_qpsk_mod(offset_buffer, tx->Syncfield.Word, OFDM_SYNCWORD_DATA_N);
+      syncfield_qpsk_mod(offset_buffer, tx->Syncfield.Word, OFDM_SYNCFIELD_DATA_BITS);
 
       // Mute bins not used in this bandwidth
       int start_bin = OFDM_START_BIN<<1; // Doubled because i/q pairs stored sequentially
@@ -1164,7 +1164,7 @@ void OFDMAdjSTO(OFDM_Rx_struct *rx, int sto_adj) {
 
 uint32_t syncfield_bpsk_demod(int16_t *eq, int bit_count) {
    uint32_t unknown_data = 0;
-   for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i++) {
+   for (int i = 0; i < OFDM_SYNCFIELD_DATA_BITS; i++) {
      int bin_index = OFDM_SYNCFIELD_BIN(i);
      int j = bin_index << 1;
      int16_t htap_1[2];
@@ -1191,7 +1191,7 @@ uint32_t syncfield_bpsk_demod(int16_t *eq, int bit_count) {
 
 uint32_t syncfield_qpsk_demod(int16_t *eq, int bit_count) {
    uint32_t unknown_data = 0;
-   for (int i = 0; i < OFDM_SYNCWORD_DATA_N; i+=2) {
+   for (int i = 0; i < OFDM_SYNCFIELD_DATA_BITS; i+=2) {
       int bin_index = OFDM_SYNCFIELD_BIN(i>>1);
       int j = bin_index << 1;
       int16_t htap_1[2];
@@ -1317,7 +1317,7 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
     }
 
     // Now go thru the list of bins with uknown data and test bit hypotheses.
-    rx->Syncfield.Word = syncfield_qpsk_demod(rx->Eq, OFDM_SYNCWORD_DATA_N);
+    rx->Syncfield.Word = syncfield_qpsk_demod(rx->Eq, OFDM_SYNCFIELD_DATA_BITS);
    
     // Now interpolate equalizer tap values for the odd bins
     for (int i = 1; i < (OFDM_FFT_N-1)>>1; i+=2) {
