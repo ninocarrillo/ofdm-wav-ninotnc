@@ -695,34 +695,34 @@ void normalize_ifft_bw(OFDM_Tx_struct *tx) {
   * @retval number of time domain samples available in tx->BasebandSamples buffer
   */
 int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
-    // Clear baseband sample buffer memory
-    for (int i = 0; i < OFDM_FFT_N+OFDM_CP_N; i++) {
-        tx->BasebandSamples[i] = 0;
-    }
-    // Calculate pointer to an offset above the memory where cyclic prefix will go later
-    int16_t *offset_buffer = &tx->BasebandSamples[OFDM_CP_N];
-    // Calculate how many bits can be placed in each subcarrier based on 
-    // constellation complexity and Trellis Coding flag
-    int effective_bits_per_symbol = (int)tx->Syncfield.Fields.Constellation + 1;
-    // Allocate memory for decomposing the input bytes into 
-    // constelation-sized bit chunks
-    // Calculate the number of occupied subcarriers
-    int start_bin = OFDM_START_BIN;
-    int end_bin = OFDM_END_BIN;
-    int occupied_subcarrier_n = (end_bin - start_bin) + 1;
-    if (tx->Syncfield.Fields.HalfBand) {
-      start_bin += (occupied_subcarrier_n >> 2);
-      occupied_subcarrier_n >>= 1;
-      end_bin = start_bin + (occupied_subcarrier_n - 1);
-    }
-    // Modulate pilot tones
-    for (int i = 0; i < OFDM_PILOT_N; i++) {
-      int offset = OFDM_Pilot_Bins[i]<<1;
-      offset_buffer[offset] = OFDM_PILOT_I;
-      offset_buffer[offset+1] = OFDM_PILOT_Q;
-    }
-    for (int i = 0; i < occupied_subcarrier_n; i++) {
-        int offset = (start_bin + i)<<1;
+   // Clear baseband sample buffer memory
+   for (int i = 0; i < OFDM_FFT_N+OFDM_CP_N; i++) {
+     tx->BasebandSamples[i] = 0;
+   }
+   // Calculate pointer to an offset above the memory where cyclic prefix will go later
+   int16_t *offset_buffer = &tx->BasebandSamples[OFDM_CP_N];
+   // Calculate how many bits can be placed in each subcarrier based on 
+   // constellation complexity and Trellis Coding flag
+   int effective_bits_per_symbol = (int)tx->Syncfield.Fields.Constellation + 1;
+   // Allocate memory for decomposing the input bytes into 
+   // constelation-sized bit chunks
+   // Calculate the number of occupied subcarriers
+   int start_bin = OFDM_START_BIN;
+   int end_bin = OFDM_END_BIN;
+   int occupied_subcarrier_n = (end_bin - start_bin) + 1;
+   if (tx->Syncfield.Fields.HalfBand) {
+   start_bin += (occupied_subcarrier_n >> 2);
+   occupied_subcarrier_n >>= 1;
+   end_bin = start_bin + (occupied_subcarrier_n - 1);
+   }
+   // Modulate pilot tones
+   for (int i = 0; i < OFDM_PILOT_N; i++) {
+   int offset = OFDM_Pilot_Bins[i]<<1;
+   offset_buffer[offset] = OFDM_PILOT_I;
+   offset_buffer[offset+1] = OFDM_PILOT_Q;
+   }
+   for (int i = 0; i < occupied_subcarrier_n; i++) {
+      int offset = (start_bin + i)<<1;
       // Check if this is a pilot or a data subcarrier
       int pilot = 0;
       for (int ii = 0; ii < OFDM_PILOT_N; ii++) {
@@ -731,26 +731,24 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
          }
       }
       if (pilot) {
-         // Put pilots in these carriers.
-         //offset_buffer[offset] = OFDM_PILOT_I;
-         //offset_buffer[offset+1] = OFDM_PILOT_Q;
+         // Pilot tones already modulated in these carriers
       } else {
          // Otherwise put data in these carriers.
-            // First we need to ensure there are enough data bits in the WorkingWord to modulate one subcarrier symbol
+         // First we need to ensure there are enough data bits in the WorkingWord to modulate one subcarrier symbol
          while (tx->WordBits < OFDM_CONST_MAX_BITS) {
             if (tx->PayloadByteIndex < tx->ExtendedPayloadByteCount) {
                // Another byte remains.
-                    // All the remaining bits (if any) in tx->WorkingWord are on the left side (MSB)
-                    // Place the new data in the appropriate position by shifting left as required.
-                    int16_t new_byte = ((int16_t)tx->InputData[tx->PayloadByteIndex++]) & 0xFF;
-                    // Apply randomizer to this new byte of data
-                    new_byte = new_byte ^ StepRandomizer(&tx->Randomizer, tx->RandomizerIndex);
-                    //printf("new byte %4x, bit count: %i\r\n", new_byte, tx->WordBits);
-                    new_byte <<= (8 - tx->WordBits);
+               // All the remaining bits (if any) in tx->WorkingWord are on the left side (MSB)
+               // Place the new data in the appropriate position by shifting left as required.
+               int16_t new_byte = ((int16_t)tx->InputData[tx->PayloadByteIndex++]) & 0xFF;
+               // Apply randomizer to this new byte of data
+               new_byte = new_byte ^ StepRandomizer(&tx->Randomizer, tx->RandomizerIndex);
+               //printf("new byte %4x, bit count: %i\r\n", new_byte, tx->WordBits);
+               new_byte <<= (8 - tx->WordBits);
                tx->WorkingWord |= new_byte;
                tx->WordBits += 8;
             } else {
-                    // No data remains, insert pseudorandom data
+               // No data remains, insert pseudorandom data
                tx->WorkingWord |= StepRandomizer(&tx->Randomizer, tx->RandomizerIndex) << (8 - tx->WordBits);
                tx->WordBits += 8;
             }
@@ -759,28 +757,28 @@ int OFDMBuildDataSymbol(OFDM_Tx_struct *tx) {
          // bits per subcarrier for selected waveform is constellation+1
          tx->WorkingWord<<=effective_bits_per_symbol;
          tx->WordBits-=effective_bits_per_symbol;
-            tx->PayloadBits-=effective_bits_per_symbol;
-            if (tx->PayloadBits < 0) {
-                tx->PayloadBits = 0;
-            }
-        }
-    }
-    
-    RIFFT(offset_buffer, OFDM_FFT_STAGE_N);
-
-    normalize_ifft_bw(tx);
-
-    if (tx->Syncfield.Fields.HalfBand) {
-      for (int i = 0; i < OFDM_FFT_N; i++) {
-         tx->BasebandSamples[i] = ((int32_t)tx->BasebandSamples[i] * OFDM_HalfBand_Tx_Gains[tx->Syncfield.Fields.Constellation]) >> 15;
+         tx->PayloadBits-=effective_bits_per_symbol;
+         if (tx->PayloadBits < 0) {
+             tx->PayloadBits = 0;
+         }
       }
-    }
+   }
+    
+   RIFFT(offset_buffer, OFDM_FFT_STAGE_N);
 
-    // Create cyclic prefix by copying the end samples to the beginning.
-    for (int i = 0; i < OFDM_CP_N; i++){
-        tx->BasebandSamples[i] = tx->BasebandSamples[i+OFDM_FFT_N];
-    }
-    return(OFDM_FFT_N+OFDM_CP_N);
+   normalize_ifft_bw(tx);
+
+   if (tx->Syncfield.Fields.HalfBand) {
+   for (int i = 0; i < OFDM_FFT_N; i++) {
+      tx->BasebandSamples[i] = ((int32_t)tx->BasebandSamples[i] * OFDM_HalfBand_Tx_Gains[tx->Syncfield.Fields.Constellation]) >> 15;
+   }
+   }
+
+   // Create cyclic prefix by copying the end samples to the beginning.
+   for (int i = 0; i < OFDM_CP_N; i++){
+     tx->BasebandSamples[i] = tx->BasebandSamples[i+OFDM_FFT_N];
+   }
+   return(OFDM_FFT_N+OFDM_CP_N);
 };
 
 
