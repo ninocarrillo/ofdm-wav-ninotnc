@@ -1265,8 +1265,8 @@ void OFDMCalcEq_2(OFDM_Rx_struct *rx) {
         // in the processing chain, this gain value can remain fixed.
         rx->FFTBuf[i] = rx->CircBuf1[copy_index++]>>OFDM_FFT_SHIFT;
 	  
-		// Account for added gain of the sync symbol.
-		rx->FFTBuf[i] = ((int32_t)rx->FFTBuf[i] * (int32_t)(32768 / OFDM_SYNC_GAIN)) >> 15;
+		  // Account for added gain of the sync symbol.
+		  rx->FFTBuf[i] = ((int32_t)rx->FFTBuf[i] * (int32_t)(32768 / OFDM_SYNC_GAIN)) >> 15;
 		
         if (copy_index >= rx->CircN1) {
             copy_index = 0;
